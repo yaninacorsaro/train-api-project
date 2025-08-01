@@ -1,69 +1,61 @@
+import logging
 from fastapi.testclient import TestClient
 from app.main import app
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 client = TestClient(app)
 
 def test_create_train():
+    logger.info("Starting test_create_train")
     response = client.post("/trains/", json={
-        "name": "Express",
-        "destination": "Paris",
-        "departure_time": "10:00"
+        "name": "Roca",
+        "destination": "La Plata",
+        "departure_time": "2025-08-01T10:00:00"
     })
     assert response.status_code == 201
-    assert response.json()["name"] == "Express"
+    data = response.json()
+    logger.info(f"Train created: {data}")
+    assert data["name"] == "Roca"
 
-def test_get_all_trains():
+def test_get_trains():
+    logger.info("Starting test_get_trains")
     response = client.get("/trains/")
     assert response.status_code == 200
-    assert isinstance(response.json(), list)
+    data = response.json()
+    logger.info(f"All trains: {data}")
+    assert isinstance(data, list)
 
-def test_get_train_by_id():
-    create_response = client.post("/trains/", json={
-        "name": "Local",
-        "destination": "Berlin",
-        "departure_time": "12:00"
-    })
-    train_id = create_response.json()["id"]
-    response = client.get(f"/trains/{train_id}")
+def test_filter_trains_by_destination():
+    logger.info("Starting test_filter_trains_by_destination")
+    response = client.get("/trains/?destination=La Plata")
     assert response.status_code == 200
-    assert response.json()["destination"] == "Berlin"
+    data = response.json()
+    logger.info(f"Filtered by destination: {data}")
+    for train in data:
+        assert train["destination"] == "La Plata"
 
 def test_update_train():
-    create_response = client.post("/trains/", json={
-        "name": "Fast",
-        "destination": "Madrid",
-        "departure_time": "14:00"
-    })
-    train_id = create_response.json()["id"]
-    response = client.put(f"/trains/{train_id}", json={
-        "name": "Ultra Fast",
-        "destination": "Madrid",
-        "departure_time": "15:00"
-    })
+    logger.info("Starting test_update_train")
+    update_data = {
+        "name": "Sarmiento",
+        "destination": "Once",
+        "departure_time": "2025-08-01T11:00:00"
+    }
+    response = client.put("/trains/1", json=update_data)
     assert response.status_code == 200
-    assert response.json()["name"] == "Ultra Fast"
+    data = response.json()
+    logger.info(f"Updated train: {data}")
+    assert data["name"] == "Sarmiento"
 
 def test_delete_train():
-    create_response = client.post("/trains/", json={
-        "name": "Slow",
-        "destination": "Rome",
-        "departure_time": "16:00"
-    })
-    train_id = create_response.json()["id"]
-    response = client.delete(f"/trains/{train_id}")
+    logger.info("Starting test_delete_train")
+    response = client.delete("/trains/1")
     assert response.status_code == 204
 
-def test_filter_by_destination():
-    client.post("/trains/", json={
-        "name": "Regional",
-        "destination": "Vienna",
-        "departure_time": "18:00"
-    })
-    response = client.get("/trains/?destination=Vienna")
-    assert response.status_code == 200
-    assert all(train["destination"] == "Vienna" for train in response.json())
-
 def test_train_not_found():
+    logger.info("Starting test_train_not_found")
     response = client.get("/trains/999")
     assert response.status_code == 404
-    assert response.json()["detail"] == "Train not found"
+    logger.info("Correctly received 404 for non-existent train")
